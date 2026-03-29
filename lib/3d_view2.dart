@@ -1,69 +1,90 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:vector_math/vector_math.dart' as vm;
 
-/// A 3D vector.
-class Vec3 {
-  const Vec3(this.x, this.y, this.z);
+// ---------------------------------------------------------------------------
+// Mesh: reusable 3D shape definition
+// ---------------------------------------------------------------------------
 
-  final double x;
-  final double y;
-  final double z;
-
-  Vec3 operator +(Vec3 o) => Vec3(x + o.x, y + o.y, z + o.z);
-  Vec3 operator -(Vec3 o) => Vec3(x - o.x, y - o.y, z - o.z);
-  Vec3 operator *(double s) => Vec3(x * s, y * s, z * s);
-
-  double dot(Vec3 o) => x * o.x + y * o.y + z * o.z;
-
-  Vec3 cross(Vec3 o) =>
-      Vec3(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x);
-
-  double get length => math.sqrt(x * x + y * y + z * z);
-
-  Vec3 get normalized {
-    final double l = length;
-    return l == 0 ? this : Vec3(x / l, y / l, z / l);
-  }
-}
-
-/// Rotates [v] around the X axis by [angle] radians.
-Vec3 rotateX(Vec3 v, double angle) {
-  final double c = math.cos(angle);
-  final double s = math.sin(angle);
-  return Vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c);
-}
-
-/// Rotates [v] around the Y axis by [angle] radians.
-Vec3 rotateY(Vec3 v, double angle) {
-  final double c = math.cos(angle);
-  final double s = math.sin(angle);
-  return Vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
-}
-
-/// Rotates [v] around the Z axis by [angle] radians.
-Vec3 rotateZ(Vec3 v, double angle) {
-  final double c = math.cos(angle);
-  final double s = math.sin(angle);
-  return Vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z);
-}
-
-/// Projects a 3D point onto a 2D plane using perspective projection.
-///
-/// [focalLength] controls the strength of the perspective effect.
-/// Points with z >= [focalLength] are clamped to avoid division by zero.
-Offset perspectiveProject(Vec3 v, Offset center, double focalLength) {
-  // Camera looks down the +Z axis; objects at z=0 are in front.
-  final double denom = focalLength - v.z;
-  final double scale = denom > 1 ? focalLength / denom : focalLength;
-  return Offset(center.dx + v.x * scale, center.dy + v.y * scale);
-}
-
-class _Face {
-  const _Face(this.indices, this.color);
+class Face {
+  const Face(this.indices, this.color);
 
   final List<int> indices;
   final Color color;
+}
+
+class Mesh {
+  const Mesh({
+    required this.vertices,
+    required this.edges,
+    required this.faces,
+  });
+
+  final List<vm.Vector3> vertices;
+  final List<List<int>> edges;
+  final List<Face> faces;
+
+  /// Returns a transformed copy of every vertex.
+  List<vm.Vector3> transformVertices(vm.Matrix4 model) {
+    return vertices.map((v) => model.transformed3(v)).toList(growable: false);
+  }
+
+  // --- Shape factories ---
+
+  static Mesh cube({double half = 80}) {
+    final double h = half;
+    return Mesh(
+      vertices: [
+        vm.Vector3(-h, -h, -h), // 0 front-top-left
+        vm.Vector3(h, -h, -h), //  1 front-top-right
+        vm.Vector3(h, h, -h), //   2 front-bottom-right
+        vm.Vector3(-h, h, -h), //  3 front-bottom-left
+        vm.Vector3(-h, -h, h), //  4 back-top-left
+        vm.Vector3(h, -h, h), //   5 back-top-right
+        vm.Vector3(h, h, h), //    6 back-bottom-right
+        vm.Vector3(-h, h, h), //   7 back-bottom-left
+      ],
+      edges: const [
+        [0, 1], [1, 2], [2, 3], [3, 0], // front
+        [4, 5], [5, 6], [6, 7], [7, 4], // back
+        [0, 4], [1, 5], [2, 6], [3, 7], // connecting
+      ],
+      faces: const [
+        Face([0, 1, 2, 3], Color.fromARGB(204, 104, 92, 191)), // front
+        Face([5, 4, 7, 6], Color.fromARGB(204, 61, 158, 98)), // back
+        Face([4, 0, 3, 7], Color.fromARGB(204, 179, 93, 74)), // left
+        Face([1, 5, 6, 2], Color(0xCC2E6680)), // right
+        Face([4, 5, 1, 0], Color(0xCC6FB0D0)), // top
+        Face([3, 2, 6, 7], Color(0xCC1F4F66)), // bottom
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Transform & projection helpers
+// ---------------------------------------------------------------------------
+
+/// Builds a model matrix from quaternion orientation and uniform scale.
+vm.Matrix4 buildModelMatrix({
+  required vm.Quaternion orientation,
+  required double scale,
+}) {
+  final vm.Matrix4 model = vm.Matrix4.identity();
+  model.setFromTranslationRotationScale(
+    vm.Vector3.zero(),
+    orientation,
+    vm.Vector3.all(scale),
+  );
+  return model;
+}
+
+/// Perspective-projects a world-space point onto the 2D canvas.
+Offset perspectiveProject(vm.Vector3 v, Offset center, double focalLength) {
+  final double denom = focalLength - v.z;
+  final double scale = denom > 1 ? focalLength / denom : focalLength;
+  return Offset(center.dx + v.x * scale, center.dy + v.y * scale);
 }
 
 // ---------------------------------------------------------------------------
@@ -79,26 +100,37 @@ class PerspectiveCubeView extends StatefulWidget {
 
 class _PerspectiveCubeViewState extends State<PerspectiveCubeView>
     with SingleTickerProviderStateMixin {
-  double _rotX = 0.4; // pitch
-  double _rotY = 0.6; // yaw
-  double _rotZ = 0.0; // roll
+  late vm.Quaternion _orientation;
+  double _rollZ = 0.0;
   double _zoom = 1.0;
   bool _wireframe = false;
 
   // Momentum animation
   late AnimationController _momentumController;
-  double _velocityX = 0;
-  double _velocityY = 0;
+  double _velocityYaw = 0;
+  double _velocityPitch = 0;
 
   Offset? _lastPan;
 
   @override
   void initState() {
     super.initState();
+    _orientation = _makeInitialOrientation();
     _momentumController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
     )..addListener(_applyMomentum);
+  }
+
+  vm.Quaternion _makeInitialOrientation() {
+    final vm.Quaternion yaw = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), 0.6);
+    final vm.Quaternion pitch = vm.Quaternion.axisAngle(
+      vm.Vector3(1, 0, 0),
+      0.4,
+    );
+    final vm.Quaternion q = yaw * pitch;
+    q.normalize();
+    return q;
   }
 
   @override
@@ -110,9 +142,18 @@ class _PerspectiveCubeViewState extends State<PerspectiveCubeView>
   void _applyMomentum() {
     final double t = 1.0 - _momentumController.value;
     setState(() {
-      _rotY += _velocityX * t * 0.016;
-      _rotX -= _velocityY * t * 0.016;
-      _rotX = _rotX.clamp(-math.pi / 2, math.pi / 2);
+      final double yawStep = _velocityYaw * t * 0.016;
+      final double pitchStep = _velocityPitch * t * 0.016;
+      final vm.Quaternion qYaw = vm.Quaternion.axisAngle(
+        vm.Vector3(0, 1, 0),
+        yawStep,
+      );
+      final vm.Quaternion qPitch = vm.Quaternion.axisAngle(
+        vm.Vector3(1, 0, 0),
+        pitchStep,
+      );
+      _orientation = qYaw * qPitch * _orientation;
+      _orientation.normalize();
     });
   }
 
@@ -124,13 +165,23 @@ class _PerspectiveCubeViewState extends State<PerspectiveCubeView>
   void _onPanUpdate(DragUpdateDetails d) {
     final Offset prev = _lastPan ?? d.localPosition;
     final Offset delta = d.localPosition - prev;
+    final double yawDelta = delta.dx * 0.007;
+    final double pitchDelta = -delta.dy * 0.007;
+
     setState(() {
-      _rotY += delta.dx * 0.007;
-      _rotX -= delta.dy * 0.007;
-      _rotX = _rotX.clamp(-math.pi / 2, math.pi / 2);
+      final vm.Quaternion qYaw = vm.Quaternion.axisAngle(
+        vm.Vector3(0, 1, 0),
+        yawDelta,
+      );
+      final vm.Quaternion qPitch = vm.Quaternion.axisAngle(
+        vm.Vector3(1, 0, 0),
+        pitchDelta,
+      );
+      _orientation = qYaw * qPitch * _orientation;
+      _orientation.normalize();
     });
-    _velocityX = delta.dx * 0.007 / 0.016;
-    _velocityY = delta.dy * 0.007 / 0.016;
+    _velocityYaw = yawDelta / 0.016;
+    _velocityPitch = pitchDelta / 0.016;
     _lastPan = d.localPosition;
   }
 
@@ -141,9 +192,8 @@ class _PerspectiveCubeViewState extends State<PerspectiveCubeView>
 
   void _resetView() {
     setState(() {
-      _rotX = 0.4;
-      _rotY = 0.6;
-      _rotZ = 0.0;
+      _orientation = _makeInitialOrientation();
+      _rollZ = 0.0;
       _zoom = 1.0;
     });
   }
@@ -164,9 +214,8 @@ class _PerspectiveCubeViewState extends State<PerspectiveCubeView>
               child: SizedBox.expand(
                 child: CustomPaint(
                   painter: _PerspectiveCubePainter(
-                    rotX: _rotX,
-                    rotY: _rotY,
-                    rotZ: _rotZ,
+                    orientation: _orientation,
+                    rollZ: _rollZ,
                     zoom: _zoom,
                     wireframe: _wireframe,
                   ),
@@ -186,10 +235,10 @@ class _PerspectiveCubeViewState extends State<PerspectiveCubeView>
                   // Z-rotation slider
                   _buildSlider(
                     label: 'Roll (Z)',
-                    value: _rotZ,
+                    value: _rollZ,
                     min: -math.pi,
                     max: math.pi,
-                    onChanged: (v) => setState(() => _rotZ = v),
+                    onChanged: (v) => setState(() => _rollZ = v),
                   ),
                   const SizedBox(height: 4),
                   // Zoom slider
@@ -267,75 +316,49 @@ class _PerspectiveCubeViewState extends State<PerspectiveCubeView>
 
 class _PerspectiveCubePainter extends CustomPainter {
   _PerspectiveCubePainter({
-    required this.rotX,
-    required this.rotY,
-    required this.rotZ,
+    required this.orientation,
+    required this.rollZ,
     required this.zoom,
     required this.wireframe,
   });
 
-  final double rotX;
-  final double rotY;
-  final double rotZ;
+  final vm.Quaternion orientation;
+  final double rollZ;
   final double zoom;
   final bool wireframe;
 
-  static const double _cubeHalf = 80;
   static const double _focalLength = 400;
-
-  // Unit cube vertices scaled by _cubeHalf.
-  static const List<Vec3> _baseVertices = [
-    Vec3(-_cubeHalf, -_cubeHalf, -_cubeHalf), // 0 front-top-left
-    Vec3(_cubeHalf, -_cubeHalf, -_cubeHalf), //  1 front-top-right
-    Vec3(_cubeHalf, _cubeHalf, -_cubeHalf), //   2 front-bottom-right
-    Vec3(-_cubeHalf, _cubeHalf, -_cubeHalf), //  3 front-bottom-left
-    Vec3(-_cubeHalf, -_cubeHalf, _cubeHalf), //  4 back-top-left
-    Vec3(_cubeHalf, -_cubeHalf, _cubeHalf), //   5 back-top-right
-    Vec3(_cubeHalf, _cubeHalf, _cubeHalf), //    6 back-bottom-right
-    Vec3(-_cubeHalf, _cubeHalf, _cubeHalf), //   7 back-bottom-left
-  ];
-
-  // Edges (vertex index pairs).
-  static const List<List<int>> _edges = [
-    [0, 1], [1, 2], [2, 3], [3, 0], // front
-    [4, 5], [5, 6], [6, 7], [7, 4], // back
-    [0, 4], [1, 5], [2, 6], [3, 7], // sides
-  ];
-
-  // Faces with winding-order and colours.
-  static final List<_Face> _faces = [
-    _Face([0, 1, 2, 3], const Color(0xCC5C9EBF)), // front
-    _Face([5, 4, 7, 6], const Color(0xCC3D7A9E)), // back
-    _Face([4, 0, 3, 7], const Color(0xCC4A8DB3)), // left
-    _Face([1, 5, 6, 2], const Color(0xCC2E6680)), // right
-    _Face([4, 5, 1, 0], const Color(0xCC6FB0D0)), // top
-    _Face([3, 2, 6, 7], const Color(0xCC1F4F66)), // bottom
-  ];
+  static final Mesh _mesh = Mesh.cube(half: 80);
 
   @override
   void paint(Canvas canvas, Size size) {
     final Offset center = Offset(size.width / 2, size.height / 2);
+    final vm.Quaternion rollQuat = vm.Quaternion.axisAngle(
+      vm.Vector3(0, 0, 1),
+      rollZ,
+    );
+    final vm.Quaternion finalOrientation = rollQuat * orientation;
+    finalOrientation.normalize();
 
-    // Transform vertices: scale → rotate X → rotate Y → rotate Z.
-    final List<Vec3> transformed = _baseVertices.map((v) {
-      Vec3 p = v * zoom;
-      p = rotateX(p, rotX);
-      p = rotateY(p, rotY);
-      p = rotateZ(p, rotZ);
-      return p;
-    }).toList();
+    // Build a single model matrix for all transforms.
+    final vm.Matrix4 model = buildModelMatrix(
+      orientation: finalOrientation,
+      scale: zoom,
+    );
+
+    // Transform all vertices at once.
+    final List<vm.Vector3> transformed = _mesh.transformVertices(model);
 
     // Project to 2D with perspective.
     final List<Offset> projected = transformed
         .map((v) => perspectiveProject(v, center, _focalLength))
-        .toList();
+        .toList(growable: false);
 
     // --- Solid mode: draw filled faces first ---
-    // Track which edges belong to visible faces for solid mode.
-    final Set<String> visibleEdges = {};
+    final Set<int> visibleEdges = {};
 
     if (!wireframe) {
-      final List<_Face> sortedFaces = List<_Face>.from(_faces)
+      final List<Face> sortedFaces = List<Face>.from(_mesh.faces)
         ..sort((a, b) {
           double avgZa = 0, avgZb = 0;
           for (final i in a.indices) {
@@ -347,59 +370,52 @@ class _PerspectiveCubePainter extends CustomPainter {
           return avgZb.compareTo(avgZa);
         });
 
+      final vm.Vector3 light = vm.Vector3(0.3, -0.6, -0.7)..normalize();
+
       for (final face in sortedFaces) {
         final Offset a = projected[face.indices[0]];
         final Offset b = projected[face.indices[1]];
         final Offset c = projected[face.indices[2]];
         final double cross =
             (b.dx - a.dx) * (c.dy - a.dy) - (b.dy - a.dy) * (c.dx - a.dx);
-        if (cross > 0) continue;
 
-        // Mark this face's edges as visible.
         final idx = face.indices;
-        for (int i = 0; i < idx.length; i++) {
-          final int from = idx[i];
-          final int to = idx[(i + 1) % idx.length];
-          final int lo = from < to ? from : to;
-          final int hi = from < to ? to : from;
-          visibleEdges.add('$lo-$hi');
+        // Keep edge overlay clean in solid mode by only drawing front-face edges.
+        if (cross <= 0) {
+          for (int i = 0; i < idx.length; i++) {
+            final int from = idx[i];
+            final int to = idx[(i + 1) % idx.length];
+            final int lo = from < to ? from : to;
+            final int hi = from < to ? to : from;
+            visibleEdges.add(lo * 100 + hi);
+          }
         }
 
         final Path path = Path()
-          ..moveTo(
-            projected[face.indices[0]].dx,
-            projected[face.indices[0]].dy,
-          );
-        for (int i = 1; i < face.indices.length; i++) {
-          path.lineTo(
-            projected[face.indices[i]].dx,
-            projected[face.indices[i]].dy,
-          );
+          ..moveTo(projected[idx[0]].dx, projected[idx[0]].dy);
+        for (int i = 1; i < idx.length; i++) {
+          path.lineTo(projected[idx[i]].dx, projected[idx[i]].dy);
         }
         path.close();
 
-        final Vec3 v0 = transformed[face.indices[0]];
-        final Vec3 v1 = transformed[face.indices[1]];
-        final Vec3 v2 = transformed[face.indices[2]];
-        final Vec3 normal = (v1 - v0).cross(v2 - v0).normalized;
-        const Vec3 light = Vec3(0.3, -0.6, -0.7);
-        final double brightness = (normal.dot(light.normalized) * 0.5 + 0.5)
-            .clamp(0.3, 1.0);
-
-        final Color baseColor = face.color;
-        final Color litColor = Color.fromARGB(
-          baseColor.a.toInt(),
-          (baseColor.r * brightness).round().clamp(0, 255),
-          (baseColor.g * brightness).round().clamp(0, 255),
-          (baseColor.b * brightness).round().clamp(0, 255),
+        // Lighting via face-normal · light direction.
+        final vm.Vector3 normal = (transformed[idx[1]] - transformed[idx[0]])
+            .cross(transformed[idx[2]] - transformed[idx[0]]);
+        normal.normalize();
+        final double brightness = (normal.dot(light) * 0.5 + 0.5).clamp(
+          0.3,
+          1.0,
         );
 
-        canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.fill
-            ..color = litColor,
+        final Color base = face.color;
+        final Color lit = Color.fromARGB(
+          base.a.toInt(),
+          (base.r * brightness).round().clamp(0, 255),
+          (base.g * brightness).round().clamp(0, 255),
+          (base.b * brightness).round().clamp(0, 255),
         );
+
+        canvas.drawPath(path, Paint()..color = lit);
       }
     }
 
@@ -408,18 +424,17 @@ class _PerspectiveCubePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5
       ..color = const Color(0xFF7FC8E8);
-    for (final edge in _edges) {
+    for (final edge in _mesh.edges) {
       if (!wireframe) {
-        // In solid mode, only draw edges of front-facing faces.
         final int lo = edge[0] < edge[1] ? edge[0] : edge[1];
         final int hi = edge[0] < edge[1] ? edge[1] : edge[0];
-        if (!visibleEdges.contains('$lo-$hi')) continue;
+        if (!visibleEdges.contains(lo * 100 + hi)) continue;
       }
       canvas.drawLine(projected[edge[0]], projected[edge[1]], edgePaint);
     }
 
-    // --- Draw axis indicator in bottom-left corner ---
-    _drawAxisIndicator(canvas, size);
+    // --- Axis indicator ---
+    _drawAxisIndicator(canvas, size, finalOrientation);
 
     // --- Info text ---
     final textPainter = TextPainter(
@@ -434,22 +449,26 @@ class _PerspectiveCubePainter extends CustomPainter {
     textPainter.paint(canvas, const Offset(16, 16));
   }
 
-  void _drawAxisIndicator(Canvas canvas, Size size) {
+  void _drawAxisIndicator(Canvas canvas, Size size, vm.Quaternion orientation) {
     final Offset origin = Offset(54, size.height - 54);
     const double axisLen = 30;
 
-    final axes = <Vec3>[
-      Vec3(axisLen, 0, 0),
-      Vec3(0, axisLen, 0),
-      Vec3(0, 0, axisLen),
+    // Build a rotation-only matrix for axis display.
+    final vm.Matrix4 rotOnly = buildModelMatrix(
+      orientation: orientation,
+      scale: 1,
+    );
+
+    final axes = <vm.Vector3>[
+      vm.Vector3(axisLen, 0, 0),
+      vm.Vector3(0, axisLen, 0),
+      vm.Vector3(0, 0, axisLen),
     ];
     final colors = [Colors.red, Colors.green, Colors.blue];
     final labels = ['X', 'Y', 'Z'];
 
     for (int i = 0; i < 3; i++) {
-      Vec3 tip = rotateX(axes[i], rotX);
-      tip = rotateY(tip, rotY);
-      tip = rotateZ(tip, rotZ);
+      final vm.Vector3 tip = rotOnly.transformed3(axes[i]);
       final Offset end = Offset(origin.dx + tip.x, origin.dy - tip.y);
 
       canvas.drawLine(
@@ -478,9 +497,8 @@ class _PerspectiveCubePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PerspectiveCubePainter old) =>
-      old.rotX != rotX ||
-      old.rotY != rotY ||
-      old.rotZ != rotZ ||
+      old.orientation != orientation ||
+      old.rollZ != rollZ ||
       old.zoom != zoom ||
       old.wireframe != wireframe;
 }
