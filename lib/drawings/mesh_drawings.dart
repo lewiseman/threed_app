@@ -46,7 +46,12 @@ class MeshDrawings {
     mesh: _buildClock(),
   );
 
-  static List<MeshDrawing> get all => [car, clock, cube];
+  static final MeshDrawing laptop = MeshDrawing(
+    name: 'Laptop',
+    mesh: _buildLaptop(),
+  );
+
+  static List<MeshDrawing> get all => [car, clock, laptop, cube];
 
   static Mesh _buildCube({double half = 80}) {
     final double h = half;
@@ -248,6 +253,92 @@ class MeshDrawings {
         Face([start, start + 1, start + 2, start + 3], const Color(0xFF6F6250)),
       );
     }
+
+    return Mesh(vertices: vertices, edges: edges, faces: faces);
+  }
+
+  static Mesh _buildLaptop() {
+    final List<vm.Vector3> vertices = [];
+    final List<List<int>> edges = [];
+    final List<Face> faces = [];
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -88,
+      maxX: 88,
+      minY: 24,
+      maxY: 38,
+      minZ: -58,
+      maxZ: 62,
+      color: const Color(0xFF798693),
+    );
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -66,
+      maxX: 66,
+      minY: 10,
+      maxY: 22,
+      minZ: -46,
+      maxZ: 50,
+      color: const Color(0xFF515A66),
+    );
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -6,
+      maxX: 6,
+      minY: 23,
+      maxY: 27,
+      minZ: -6,
+      maxZ: 10,
+      color: const Color(0xFFCFD7DC),
+    );
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -72,
+      maxX: 72,
+      minY: -84,
+      maxY: 18,
+      minZ: 40,
+      maxZ: 48,
+      color: const Color(0xFF444C56),
+    );
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -62,
+      maxX: 62,
+      minY: -74,
+      maxY: 8,
+      minZ: 31,
+      maxZ: 39,
+      color: const Color(0xFF6EB7E0),
+    );
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -4,
+      maxX: 4,
+      minY: -86,
+      maxY: -74,
+      minZ: 40,
+      maxZ: 48,
+      color: const Color(0xFFB1BBC3),
+    );
 
     return Mesh(vertices: vertices, edges: edges, faces: faces);
   }
