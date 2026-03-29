@@ -92,56 +92,102 @@ class MeshDrawings {
   }
 
   static Mesh _buildCar() {
-    return Mesh(
-      vertices: [
-        vm.Vector3(-90, 30, -45),
-        vm.Vector3(90, 30, -45),
-        vm.Vector3(90, 30, 45),
-        vm.Vector3(-90, 30, 45),
-        vm.Vector3(-90, -10, -45),
-        vm.Vector3(90, -10, -45),
-        vm.Vector3(90, -10, 45),
-        vm.Vector3(-90, -10, 45),
-        vm.Vector3(-35, -55, -30),
-        vm.Vector3(35, -55, -30),
-        vm.Vector3(35, -55, 30),
-        vm.Vector3(-35, -55, 30),
-      ],
-      edges: const [
-        [0, 1],
-        [1, 2],
-        [2, 3],
-        [3, 0],
-        [4, 5],
-        [5, 6],
-        [6, 7],
-        [7, 4],
-        [0, 4],
-        [1, 5],
-        [2, 6],
-        [3, 7],
-        [4, 8],
-        [5, 9],
-        [6, 10],
-        [7, 11],
-        [8, 9],
-        [9, 10],
-        [10, 11],
-        [11, 8],
-      ],
-      faces: const [
-        Face([0, 1, 2, 3], Color(0xFF20242C)),
-        Face([0, 1, 5, 4], Color(0xFFD74343)),
-        Face([3, 2, 6, 7], Color(0xFFC93535)),
-        Face([1, 2, 6, 5], Color(0xFF8E1D1D)),
-        Face([0, 4, 7, 3], Color(0xFF7B1616)),
-        Face([4, 5, 9, 8], Color(0xFFB62A2A)),
-        Face([7, 6, 10, 11], Color(0xFFA11F1F)),
-        Face([5, 6, 10, 9], Color(0xFF9EC7DA)),
-        Face([8, 9, 10, 11], Color(0xFFCAE6F2)),
-        Face([4, 8, 11, 7], Color(0xFF8E1D1D)),
-      ],
+    final List<vm.Vector3> vertices = [];
+    final List<List<int>> edges = [];
+    final List<Face> faces = [];
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -96,
+      maxX: 96,
+      minY: -6,
+      maxY: 20,
+      minZ: -46,
+      maxZ: 46,
+      color: const Color(0xFFC73737),
     );
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -72,
+      maxX: 72,
+      minY: -28,
+      maxY: 6,
+      minZ: -30,
+      maxZ: 30,
+      color: const Color(0xFFDE4A4A),
+    );
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -44,
+      maxX: 44,
+      minY: -44,
+      maxY: -16,
+      minZ: -24,
+      maxZ: 24,
+      color: const Color(0xFFE96363),
+    );
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -34,
+      maxX: 34,
+      minY: -30,
+      maxY: -8,
+      minZ: 30,
+      maxZ: 42,
+      color: const Color(0xFF8FC5E2),
+    );
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -34,
+      maxX: 34,
+      minY: -30,
+      maxY: -8,
+      minZ: -42,
+      maxZ: -30,
+      color: const Color(0xFF8FC5E2),
+    );
+
+    for (final double wheelX in [-72, 72]) {
+      for (final double wheelZ in [-34, 34]) {
+        _addCylinderX(
+          vertices: vertices,
+          edges: edges,
+          faces: faces,
+          center: vm.Vector3(wheelX, 26, wheelZ),
+          radius: 16,
+          length: 16,
+          segments: 18,
+          color: const Color(0xFF2E333A),
+        );
+
+        _addCylinderX(
+          vertices: vertices,
+          edges: edges,
+          faces: faces,
+          center: vm.Vector3(wheelX, 26, wheelZ),
+          radius: 7,
+          length: 17.5,
+          segments: 12,
+          color: const Color(0xFFB4BCC5),
+        );
+      }
+    }
+
+    return Mesh(vertices: vertices, edges: edges, faces: faces);
   }
 
   static Mesh _buildClock() {
@@ -149,7 +195,7 @@ class MeshDrawings {
     final List<List<int>> edges = [];
     final List<Face> faces = [];
 
-    const int sides = 8;
+    const int sides = 28;
     const double radius = 78;
     const double halfDepth = 12;
     const double frameInset = 10;
@@ -178,8 +224,13 @@ class MeshDrawings {
       );
     }
 
-    faces.add(const Face([0, 1, 2, 3, 4, 5, 6, 7], Color(0xFFF4E8C8)));
-    faces.add(const Face([15, 14, 13, 12, 11, 10, 9, 8], Color(0xFFDDD3B7)));
+    final List<int> frontFace = List<int>.generate(sides, (i) => i);
+    final List<int> backFace = List<int>.generate(
+      sides,
+      (i) => sides + (sides - 1 - i),
+    );
+    faces.add(Face(frontFace, const Color(0xFFF4E8C8)));
+    faces.add(Face(backFace, const Color(0xFFDDD3B7)));
 
     _addBox(
       vertices: vertices,
@@ -341,6 +392,55 @@ class MeshDrawings {
     );
 
     return Mesh(vertices: vertices, edges: edges, faces: faces);
+  }
+
+  static void _addCylinderX({
+    required List<vm.Vector3> vertices,
+    required List<List<int>> edges,
+    required List<Face> faces,
+    required vm.Vector3 center,
+    required double radius,
+    required double length,
+    required int segments,
+    required Color color,
+  }) {
+    final int start = vertices.length;
+    final double halfLen = length / 2;
+
+    for (int i = 0; i < segments; i++) {
+      final double angle = i * (2 * math.pi / segments);
+      final double y = center.y + math.cos(angle) * radius;
+      final double z = center.z + math.sin(angle) * radius;
+      vertices.add(vm.Vector3(center.x - halfLen, y, z));
+    }
+
+    for (int i = 0; i < segments; i++) {
+      final double angle = i * (2 * math.pi / segments);
+      final double y = center.y + math.cos(angle) * radius;
+      final double z = center.z + math.sin(angle) * radius;
+      vertices.add(vm.Vector3(center.x + halfLen, y, z));
+    }
+
+    for (int i = 0; i < segments; i++) {
+      final int next = (i + 1) % segments;
+      final int left = start + i;
+      final int leftNext = start + next;
+      final int right = start + segments + i;
+      final int rightNext = start + segments + next;
+
+      edges.add([left, leftNext]);
+      edges.add([right, rightNext]);
+      edges.add([left, right]);
+      faces.add(Face([left, leftNext, rightNext, right], color));
+    }
+
+    final List<int> leftCap = List<int>.generate(segments, (i) => start + i);
+    final List<int> rightCap = List<int>.generate(
+      segments,
+      (i) => start + segments + (segments - 1 - i),
+    );
+    faces.add(Face(leftCap, color));
+    faces.add(Face(rightCap, color));
   }
 
   static void _addBox({

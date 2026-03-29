@@ -21,7 +21,7 @@ class MyApp extends StatelessWidget {
         ),
       ),
       home: PerspectiveCubeView(
-        drawing: MeshDrawings.laptop,
+        drawing: MeshDrawings.clock,
       ),
     );
   }
