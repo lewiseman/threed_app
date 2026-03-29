@@ -68,10 +68,10 @@ class _PerspectiveCubeViewState extends State<PerspectiveCubeView>
   }
 
   vm.Quaternion _makeInitialOrientation() {
-    final vm.Quaternion yaw = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), 0.6);
+    final vm.Quaternion yaw = vm.Quaternion.axisAngle(vm.Vector3(0, 1, 0), 0.0);
     final vm.Quaternion pitch = vm.Quaternion.axisAngle(
       vm.Vector3(1, 0, 0),
-      0.4,
+      0.0,
     );
     final vm.Quaternion q = yaw * pitch;
     q.normalize();
@@ -86,6 +86,7 @@ class _PerspectiveCubeViewState extends State<PerspectiveCubeView>
 
   void _applyMomentum() {
     final double t = 1.0 - _momentumController.value;
+    print(_velocityYaw);
     setState(() {
       final double yawStep = _velocityYaw * t * 0.016;
       final double pitchStep = _velocityPitch * t * 0.016;
@@ -285,7 +286,7 @@ class _PerspectiveCubePainter extends CustomPainter {
       rollZ,
     );
     final vm.Quaternion finalOrientation = rollQuat * orientation;
-    finalOrientation.normalize();
+    // finalOrientation.normalize();
 
     // Build a single model matrix for all transforms.
     final vm.Matrix4 model = buildModelMatrix(
@@ -380,20 +381,20 @@ class _PerspectiveCubePainter extends CustomPainter {
       canvas.drawLine(projected[edge[0]], projected[edge[1]], edgePaint);
     }
 
-    // --- Axis indicator ---
-    _drawAxisIndicator(canvas, size, finalOrientation);
+    // // --- Axis indicator ---
+    // _drawAxisIndicator(canvas, size, finalOrientation);
 
-    // --- Info text ---
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text:
-            '${drawing.name}  ·  Perspective Projection  ·  focal length $_focalLength\n'
-            'Drag to rotate (X/Y)  ·  Slider for Z-roll & zoom',
-        style: const TextStyle(color: Colors.white38, fontSize: 11),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: size.width - 32);
-    textPainter.paint(canvas, const Offset(16, 16));
+    // // --- Info text ---
+    // final textPainter = TextPainter(
+    //   text: TextSpan(
+    //     text:
+    //         '${drawing.name}  ·  Perspective Projection  ·  focal length $_focalLength\n'
+    //         'Drag to rotate (X/Y)  ·  Slider for Z-roll & zoom',
+    //     style: const TextStyle(color: Colors.white38, fontSize: 11),
+    //   ),
+    //   textDirection: TextDirection.ltr,
+    // )..layout(maxWidth: size.width - 32);
+    // textPainter.paint(canvas, const Offset(16, 16));
   }
 
   void _drawAxisIndicator(Canvas canvas, Size size, vm.Quaternion orientation) {
