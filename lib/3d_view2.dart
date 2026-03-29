@@ -1,66 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:threed_app/drawings/mesh_drawings.dart';
 import 'package:vector_math/vector_math.dart' as vm;
-
-// ---------------------------------------------------------------------------
-// Mesh: reusable 3D shape definition
-// ---------------------------------------------------------------------------
-
-class Face {
-  const Face(this.indices, this.color);
-
-  final List<int> indices;
-  final Color color;
-}
-
-class Mesh {
-  const Mesh({
-    required this.vertices,
-    required this.edges,
-    required this.faces,
-  });
-
-  final List<vm.Vector3> vertices;
-  final List<List<int>> edges;
-  final List<Face> faces;
-
-  /// Returns a transformed copy of every vertex.
-  List<vm.Vector3> transformVertices(vm.Matrix4 model) {
-    return vertices.map((v) => model.transformed3(v)).toList(growable: false);
-  }
-
-  // --- Shape factories ---
-
-  static Mesh cube({double half = 80}) {
-    final double h = half;
-    return Mesh(
-      vertices: [
-        vm.Vector3(-h, -h, -h), // 0 front-top-left
-        vm.Vector3(h, -h, -h), //  1 front-top-right
-        vm.Vector3(h, h, -h), //   2 front-bottom-right
-        vm.Vector3(-h, h, -h), //  3 front-bottom-left
-        vm.Vector3(-h, -h, h), //  4 back-top-left
-        vm.Vector3(h, -h, h), //   5 back-top-right
-        vm.Vector3(h, h, h), //    6 back-bottom-right
-        vm.Vector3(-h, h, h), //   7 back-bottom-left
-      ],
-      edges: const [
-        [0, 1], [1, 2], [2, 3], [3, 0], // front
-        [4, 5], [5, 6], [6, 7], [7, 4], // back
-        [0, 4], [1, 5], [2, 6], [3, 7], // connecting
-      ],
-      faces: const [
-        Face([0, 1, 2, 3], Color.fromARGB(204, 104, 92, 191)), // front
-        Face([5, 4, 7, 6], Color.fromARGB(204, 61, 158, 98)), // back
-        Face([4, 0, 3, 7], Color.fromARGB(204, 179, 93, 74)), // left
-        Face([1, 5, 6, 2], Color(0xCC2E6680)), // right
-        Face([4, 5, 1, 0], Color(0xCC6FB0D0)), // top
-        Face([3, 2, 6, 7], Color(0xCC1F4F66)), // bottom
-      ],
-    );
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Transform & projection helpers
@@ -92,7 +34,10 @@ Offset perspectiveProject(vm.Vector3 v, Offset center, double focalLength) {
 // ---------------------------------------------------------------------------
 
 class PerspectiveCubeView extends StatefulWidget {
-  const PerspectiveCubeView({super.key});
+  PerspectiveCubeView({super.key, MeshDrawing? drawing})
+    : drawing = drawing ?? MeshDrawings.car;
+
+  final MeshDrawing drawing;
 
   @override
   State<PerspectiveCubeView> createState() => _PerspectiveCubeViewState();
@@ -214,6 +159,7 @@ class _PerspectiveCubeViewState extends State<PerspectiveCubeView>
               child: SizedBox.expand(
                 child: CustomPaint(
                   painter: _PerspectiveCubePainter(
+                    drawing: widget.drawing,
                     orientation: _orientation,
                     rollZ: _rollZ,
                     zoom: _zoom,
@@ -316,19 +262,20 @@ class _PerspectiveCubeViewState extends State<PerspectiveCubeView>
 
 class _PerspectiveCubePainter extends CustomPainter {
   _PerspectiveCubePainter({
+    required this.drawing,
     required this.orientation,
     required this.rollZ,
     required this.zoom,
     required this.wireframe,
   });
 
+  final MeshDrawing drawing;
   final vm.Quaternion orientation;
   final double rollZ;
   final double zoom;
   final bool wireframe;
 
   static const double _focalLength = 400;
-  static final Mesh _mesh = Mesh.cube(half: 80);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -347,7 +294,7 @@ class _PerspectiveCubePainter extends CustomPainter {
     );
 
     // Transform all vertices at once.
-    final List<vm.Vector3> transformed = _mesh.transformVertices(model);
+    final List<vm.Vector3> transformed = drawing.mesh.transformVertices(model);
 
     // Project to 2D with perspective.
     final List<Offset> projected = transformed
@@ -358,7 +305,7 @@ class _PerspectiveCubePainter extends CustomPainter {
     final Set<int> visibleEdges = {};
 
     if (!wireframe) {
-      final List<Face> sortedFaces = List<Face>.from(_mesh.faces)
+      final List<Face> sortedFaces = List<Face>.from(drawing.mesh.faces)
         ..sort((a, b) {
           double avgZa = 0, avgZb = 0;
           for (final i in a.indices) {
@@ -424,7 +371,7 @@ class _PerspectiveCubePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5
       ..color = const Color(0xFF7FC8E8);
-    for (final edge in _mesh.edges) {
+    for (final edge in drawing.mesh.edges) {
       if (!wireframe) {
         final int lo = edge[0] < edge[1] ? edge[0] : edge[1];
         final int hi = edge[0] < edge[1] ? edge[1] : edge[0];
@@ -440,7 +387,7 @@ class _PerspectiveCubePainter extends CustomPainter {
     final textPainter = TextPainter(
       text: TextSpan(
         text:
-            'Perspective Projection  ·  focal length $_focalLength\n'
+            '${drawing.name}  ·  Perspective Projection  ·  focal length $_focalLength\n'
             'Drag to rotate (X/Y)  ·  Slider for Z-roll & zoom',
         style: const TextStyle(color: Colors.white38, fontSize: 11),
       ),
@@ -497,6 +444,7 @@ class _PerspectiveCubePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PerspectiveCubePainter old) =>
+      old.drawing != drawing ||
       old.orientation != orientation ||
       old.rollZ != rollZ ||
       old.zoom != zoom ||

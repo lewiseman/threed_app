@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:threed_app/one/one.dart';
+import 'package:threed_app/3d_view2.dart';
+import 'package:threed_app/drawings/mesh_drawings.dart';
 
 void main() {
   runApp(const MyApp());
@@ -19,7 +20,9 @@ class MyApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      home: const OneView(),
+      home: PerspectiveCubeView(
+        drawing: MeshDrawings.clock,
+      ),
     );
   }
 }

@@ -1,0 +1,303 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:vector_math/vector_math.dart' as vm;
+
+class Face {
+  const Face(this.indices, this.color);
+
+  final List<int> indices;
+  final Color color;
+}
+
+class Mesh {
+  const Mesh({
+    required this.vertices,
+    required this.edges,
+    required this.faces,
+  });
+
+  final List<vm.Vector3> vertices;
+  final List<List<int>> edges;
+  final List<Face> faces;
+
+  List<vm.Vector3> transformVertices(vm.Matrix4 model) {
+    return vertices.map((v) => model.transformed3(v)).toList(growable: false);
+  }
+}
+
+class MeshDrawing {
+  MeshDrawing({required this.name, required this.mesh});
+
+  final String name;
+  final Mesh mesh;
+}
+
+class MeshDrawings {
+  static final MeshDrawing cube = MeshDrawing(
+    name: 'Cube',
+    mesh: _buildCube(half: 80),
+  );
+
+  static final MeshDrawing car = MeshDrawing(name: 'Car', mesh: _buildCar());
+
+  static final MeshDrawing clock = MeshDrawing(
+    name: 'Clock',
+    mesh: _buildClock(),
+  );
+
+  static List<MeshDrawing> get all => [car, clock, cube];
+
+  static Mesh _buildCube({double half = 80}) {
+    final double h = half;
+    return Mesh(
+      vertices: [
+        vm.Vector3(-h, -h, -h),
+        vm.Vector3(h, -h, -h),
+        vm.Vector3(h, h, -h),
+        vm.Vector3(-h, h, -h),
+        vm.Vector3(-h, -h, h),
+        vm.Vector3(h, -h, h),
+        vm.Vector3(h, h, h),
+        vm.Vector3(-h, h, h),
+      ],
+      edges: const [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 0],
+        [4, 5],
+        [5, 6],
+        [6, 7],
+        [7, 4],
+        [0, 4],
+        [1, 5],
+        [2, 6],
+        [3, 7],
+      ],
+      faces: const [
+        Face([0, 1, 2, 3], Color.fromARGB(204, 104, 92, 191)),
+        Face([5, 4, 7, 6], Color.fromARGB(204, 61, 158, 98)),
+        Face([4, 0, 3, 7], Color.fromARGB(204, 179, 93, 74)),
+        Face([1, 5, 6, 2], Color(0xCC2E6680)),
+        Face([4, 5, 1, 0], Color(0xCC6FB0D0)),
+        Face([3, 2, 6, 7], Color(0xCC1F4F66)),
+      ],
+    );
+  }
+
+  static Mesh _buildCar() {
+    return Mesh(
+      vertices: [
+        vm.Vector3(-90, 30, -45),
+        vm.Vector3(90, 30, -45),
+        vm.Vector3(90, 30, 45),
+        vm.Vector3(-90, 30, 45),
+        vm.Vector3(-90, -10, -45),
+        vm.Vector3(90, -10, -45),
+        vm.Vector3(90, -10, 45),
+        vm.Vector3(-90, -10, 45),
+        vm.Vector3(-35, -55, -30),
+        vm.Vector3(35, -55, -30),
+        vm.Vector3(35, -55, 30),
+        vm.Vector3(-35, -55, 30),
+      ],
+      edges: const [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 0],
+        [4, 5],
+        [5, 6],
+        [6, 7],
+        [7, 4],
+        [0, 4],
+        [1, 5],
+        [2, 6],
+        [3, 7],
+        [4, 8],
+        [5, 9],
+        [6, 10],
+        [7, 11],
+        [8, 9],
+        [9, 10],
+        [10, 11],
+        [11, 8],
+      ],
+      faces: const [
+        Face([0, 1, 2, 3], Color(0xFF20242C)),
+        Face([0, 1, 5, 4], Color(0xFFD74343)),
+        Face([3, 2, 6, 7], Color(0xFFC93535)),
+        Face([1, 2, 6, 5], Color(0xFF8E1D1D)),
+        Face([0, 4, 7, 3], Color(0xFF7B1616)),
+        Face([4, 5, 9, 8], Color(0xFFB62A2A)),
+        Face([7, 6, 10, 11], Color(0xFFA11F1F)),
+        Face([5, 6, 10, 9], Color(0xFF9EC7DA)),
+        Face([8, 9, 10, 11], Color(0xFFCAE6F2)),
+        Face([4, 8, 11, 7], Color(0xFF8E1D1D)),
+      ],
+    );
+  }
+
+  static Mesh _buildClock() {
+    final List<vm.Vector3> vertices = [];
+    final List<List<int>> edges = [];
+    final List<Face> faces = [];
+
+    const int sides = 8;
+    const double radius = 78;
+    const double halfDepth = 12;
+    const double frameInset = 10;
+
+    for (int i = 0; i < sides; i++) {
+      final double angle = -math.pi / 2 + i * (2 * math.pi / sides);
+      final double x = math.cos(angle) * radius;
+      final double y = math.sin(angle) * radius;
+      vertices.add(vm.Vector3(x, y, -halfDepth));
+    }
+
+    for (int i = 0; i < sides; i++) {
+      final double angle = -math.pi / 2 + i * (2 * math.pi / sides);
+      final double x = math.cos(angle) * radius;
+      final double y = math.sin(angle) * radius;
+      vertices.add(vm.Vector3(x, y, halfDepth));
+    }
+
+    for (int i = 0; i < sides; i++) {
+      final int next = (i + 1) % sides;
+      edges.add([i, next]);
+      edges.add([i + sides, next + sides]);
+      edges.add([i, i + sides]);
+      faces.add(
+        Face([i, next, next + sides, i + sides], const Color(0xFF505A68)),
+      );
+    }
+
+    faces.add(const Face([0, 1, 2, 3, 4, 5, 6, 7], Color(0xFFF4E8C8)));
+    faces.add(const Face([15, 14, 13, 12, 11, 10, 9, 8], Color(0xFFDDD3B7)));
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -8,
+      maxX: 10,
+      minY: -12,
+      maxY: 42,
+      minZ: halfDepth + 1,
+      maxZ: halfDepth + 5,
+      color: const Color(0xFF2C3138),
+    );
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -6,
+      maxX: 50,
+      minY: -6,
+      maxY: 8,
+      minZ: halfDepth + 6,
+      maxZ: halfDepth + 9,
+      color: const Color(0xFFB63A3A),
+    );
+
+    _addBox(
+      vertices: vertices,
+      edges: edges,
+      faces: faces,
+      minX: -6,
+      maxX: 6,
+      minY: -6,
+      maxY: 6,
+      minZ: halfDepth + 9,
+      maxZ: halfDepth + 12,
+      color: const Color(0xFFD8B25E),
+    );
+
+    for (int i = 0; i < 12; i++) {
+      final double angle = -math.pi / 2 + i * (math.pi / 6);
+      final double outerRadius = radius - 8;
+      final double innerRadius = radius - frameInset - (i % 3 == 0 ? 10 : 4);
+
+      final int start = vertices.length;
+      final vm.Vector3 outer = vm.Vector3(
+        math.cos(angle) * outerRadius,
+        math.sin(angle) * outerRadius,
+        halfDepth + 0.6,
+      );
+      final vm.Vector3 inner = vm.Vector3(
+        math.cos(angle) * innerRadius,
+        math.sin(angle) * innerRadius,
+        halfDepth + 0.6,
+      );
+
+      vertices.addAll([
+        outer + vm.Vector3(-1.8, -1.8, 0),
+        outer + vm.Vector3(1.8, 1.8, 0),
+        inner + vm.Vector3(1.8, 1.8, 0),
+        inner + vm.Vector3(-1.8, -1.8, 0),
+      ]);
+      edges.addAll([
+        [start, start + 1],
+        [start + 1, start + 2],
+        [start + 2, start + 3],
+        [start + 3, start],
+      ]);
+      faces.add(
+        Face([start, start + 1, start + 2, start + 3], const Color(0xFF6F6250)),
+      );
+    }
+
+    return Mesh(vertices: vertices, edges: edges, faces: faces);
+  }
+
+  static void _addBox({
+    required List<vm.Vector3> vertices,
+    required List<List<int>> edges,
+    required List<Face> faces,
+    required double minX,
+    required double maxX,
+    required double minY,
+    required double maxY,
+    required double minZ,
+    required double maxZ,
+    required Color color,
+  }) {
+    final int start = vertices.length;
+    vertices.addAll([
+      vm.Vector3(minX, minY, minZ),
+      vm.Vector3(maxX, minY, minZ),
+      vm.Vector3(maxX, maxY, minZ),
+      vm.Vector3(minX, maxY, minZ),
+      vm.Vector3(minX, minY, maxZ),
+      vm.Vector3(maxX, minY, maxZ),
+      vm.Vector3(maxX, maxY, maxZ),
+      vm.Vector3(minX, maxY, maxZ),
+    ]);
+
+    edges.addAll([
+      [start, start + 1],
+      [start + 1, start + 2],
+      [start + 2, start + 3],
+      [start + 3, start],
+      [start + 4, start + 5],
+      [start + 5, start + 6],
+      [start + 6, start + 7],
+      [start + 7, start + 4],
+      [start, start + 4],
+      [start + 1, start + 5],
+      [start + 2, start + 6],
+      [start + 3, start + 7],
+    ]);
+
+    faces.addAll([
+      Face([start, start + 1, start + 2, start + 3], color),
+      Face([start + 5, start + 4, start + 7, start + 6], color),
+      Face([start + 4, start, start + 3, start + 7], color),
+      Face([start + 1, start + 5, start + 6, start + 2], color),
+      Face([start + 4, start + 5, start + 1, start], color),
+      Face([start + 3, start + 2, start + 6, start + 7], color),
+    ]);
+  }
+}
