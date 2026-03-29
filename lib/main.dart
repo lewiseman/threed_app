@@ -23,7 +23,7 @@ class MyApp extends StatelessWidget {
       ),
       // home: OneView(),
       home: PerspectiveCubeView(
-        drawing: MeshDrawings.clock,
+        drawing: MeshDrawings.cube,
       ),
     );
   }

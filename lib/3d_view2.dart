@@ -286,7 +286,7 @@ class _PerspectiveCubePainter extends CustomPainter {
       rollZ,
     );
     final vm.Quaternion finalOrientation = rollQuat * orientation;
-    // finalOrientation.normalize();
+    finalOrientation.normalize();
 
     // Build a single model matrix for all transforms.
     final vm.Matrix4 model = buildModelMatrix(

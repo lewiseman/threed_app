@@ -220,7 +220,7 @@ class MeshDrawings {
       edges.add([i + sides, next + sides]);
       edges.add([i, i + sides]);
       faces.add(
-        Face([i, next, next + sides, i + sides], const Color(0xFF505A68)),
+        Face([i, next, next + sides, i + sides], const Color(0xFF274A78)),
       );
     }
 
@@ -229,8 +229,8 @@ class MeshDrawings {
       sides,
       (i) => sides + (sides - 1 - i),
     );
-    faces.add(Face(frontFace, const Color(0xFFF4E8C8)));
-    faces.add(Face(backFace, const Color(0xFFDDD3B7)));
+    faces.add(Face(frontFace, const Color(0xFFE7EEF7)));
+    faces.add(Face(backFace, const Color(0xFF5B8FD9)));
 
     _addBox(
       vertices: vertices,
