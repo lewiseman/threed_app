@@ -321,22 +321,24 @@ class _PerspectiveCubePainter extends CustomPainter {
       final vm.Vector3 light = vm.Vector3(0.3, -0.6, -0.7)..normalize();
 
       for (final face in sortedFaces) {
+        final idx = face.indices;
         final Offset a = projected[face.indices[0]];
         final Offset b = projected[face.indices[1]];
         final Offset c = projected[face.indices[2]];
         final double cross =
             (b.dx - a.dx) * (c.dy - a.dy) - (b.dy - a.dy) * (c.dx - a.dx);
 
-        final idx = face.indices;
-        // Keep edge overlay clean in solid mode by only drawing front-face edges.
-        if (cross <= 0) {
-          for (int i = 0; i < idx.length; i++) {
-            final int from = idx[i];
-            final int to = idx[(i + 1) % idx.length];
-            final int lo = from < to ? from : to;
-            final int hi = from < to ? to : from;
-            visibleEdges.add(lo * 100 + hi);
-          }
+        // Back-face culling: only draw front-facing polygons in solid mode.
+        if (cross > 0) {
+          continue;
+        }
+
+        for (int i = 0; i < idx.length; i++) {
+          final int from = idx[i];
+          final int to = idx[(i + 1) % idx.length];
+          final int lo = from < to ? from : to;
+          final int hi = from < to ? to : from;
+          visibleEdges.add(lo * 100 + hi);
         }
 
         final Path path = Path()
@@ -356,11 +358,10 @@ class _PerspectiveCubePainter extends CustomPainter {
         );
 
         final Color base = face.color;
-        final Color lit = Color.fromARGB(
-          base.a.toInt(),
-          (base.r * brightness).round().clamp(0, 255),
-          (base.g * brightness).round().clamp(0, 255),
-          (base.b * brightness).round().clamp(0, 255),
+        final Color lit = base.withValues(
+          red: (base.r * brightness).clamp(0.0, 1.0),
+          green: (base.g * brightness).clamp(0.0, 1.0),
+          blue: (base.b * brightness).clamp(0.0, 1.0),
         );
 
         canvas.drawPath(path, Paint()..color = lit);
